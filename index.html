@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aventura de Multiplicaciones</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chosen Palette: Playful Sunshine -->
+    <!-- Application Structure Plan: A single-page application featuring a prominent, icon-based top navigation bar. This bar allows users to switch between five distinct game modules. This task-oriented structure is ideal for young children as it minimizes distractions by presenting only one activity at a time, keeping them focused. The user flow is simple: select a game from the navigation -> play the game within the main content area -> receive immediate, clear feedback -> generate a new problem within the same game. This approach was chosen for its clarity, ease of use, and ability to maximize engagement for the first-grade target audience. -->
+    <!-- Visualization & Content Choices: 
+        - Report Info: Multiplication practice. Goal: Interactive Evaluation. Presentation: Five distinct game modules. Interaction: Varies by module (drag/drop, click, type). Justification: Using multiple formats keeps learning engaging and tests understanding in different ways (recognition, recall, matching). Library/Method: Vanilla JavaScript and native HTML5 APIs.
+        - Module 1 (Drag & Drop): Goal: Connect problem and solution. Viz: Draggable answer tiles and static problem boxes. Interaction: User physically moves the answer. Justification: Reinforces the connection kinesthetically. Method: HTML Drag and Drop API.
+        - Module 2 (Multiple Choice): Goal: Recognize the correct answer. Viz: A question with several button-based options. Interaction: User clicks an option. Justification: A classic, low-pressure assessment method. Method: JS click event listeners.
+        - Module 3 (Fill in the Blank): Goal: Recall the correct answer. Viz: An equation with an input field. Interaction: User types the answer. Justification: Tests direct knowledge retrieval. Method: JS input event listeners.
+        - Module 4 (True or False): Goal: Evaluate an equation's validity. Viz: An equation with two large "True" / "False" buttons. Interaction: Binary user choice. Justification: Promotes quick critical thinking. Method: JS click event listeners.
+        - Module 5 (Memory Game): Goal: Match problems to answers. Viz: A grid of interactive cards. Interaction: User clicks cards to reveal and match pairs. Justification: Gamifies practice and enhances memory skills. Method: JS DOM manipulation and state tracking.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Comic Sans MS', 'Chalkboard SE', 'Marker Felt', sans-serif;
+            background-color: #FEF3C7; /* amber-100 */
+        }
+        .game-card {
+            background-color: white;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            padding: 2rem;
+            transition: transform 0.2s;
+        }
+        .nav-icon {
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+            border: 4px solid transparent;
+        }
+        .nav-icon:hover {
+            transform: scale(1.1);
+        }
+        .nav-icon.active {
+            border-color: #F59E0B; /* amber-500 */
+            background-color: #FDE68A; /* amber-200 */
+        }
+        .feedback-toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translate(-50%, 150%);
+            padding: 1rem 2rem;
+            border-radius: 9999px;
+            color: white;
+            font-size: 1.5rem;
+            font-weight: bold;
+            z-index: 50;
+            transition: transform 0.5s ease-in-out;
+        }
+        .feedback-toast.show {
+            transform: translate(-50%, 0);
+        }
+        .draggable {
+            touch-action: none;
+        }
+        .memory-card {
+            perspective: 1000px;
+        }
+        .memory-card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+        .memory-card.is-flipped .memory-card-inner {
+            transform: rotateY(180deg);
+        }
+        .memory-card-front, .memory-card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 1rem;
+        }
+        .memory-card-front {
+            background-color: #3B82F6; /* blue-500 */
+            color: white;
+            font-size: 2rem;
+        }
+        .memory-card-back {
+            background-color: #FBBF24; /* amber-400 */
+            color: #374151; /* gray-700 */
+            transform: rotateY(180deg);
+        }
+    </style>
+</head>
+<body class="text-gray-800">
+
+    <div id="app" class="min-h-screen flex flex-col items-center p-4 sm:p-6">
+        
+        <header class="w-full max-w-4xl text-center mb-6">
+            <h1 class="text-4xl sm:text-5xl font-bold text-amber-600">Aventura de Multiplicaciones</h1>
+            <p class="text-lg text-gray-600 mt-2">¡Elige un juego y empieza a practicar!</p>
+        </header>
+
+        <nav class="w-full max-w-4xl bg-white rounded-full shadow-lg p-3 mb-8">
+            <div class="flex justify-around">
+                <div id="nav-drag-drop" class="nav-icon active p-4 rounded-full" data-game="drag-drop">
+                    <span class="text-4xl" title="Arrastrar y Soltar">🖐️</span>
+                </div>
+                <div id="nav-multiple-choice" class="nav-icon p-4 rounded-full" data-game="multiple-choice">
+                    <span class="text-4xl" title="Selección Múltiple">✅</span>
+                </div>
+                <div id="nav-fill-blank" class="nav-icon p-4 rounded-full" data-game="fill-blank">
+                    <span class="text-4xl" title="Completar el Espacio">✏️</span>
+                </div>
+                <div id="nav-true-false" class="nav-icon p-4 rounded-full" data-game="true-false">
+                    <span class="text-4xl" title="Verdadero o Falso">👍</span>
+                </div>
+                <div id="nav-memory-game" class="nav-icon p-4 rounded-full" data-game="memory-game">
+                    <span class="text-4xl" title="Juego de Memoria">🧠</span>
+                </div>
+            </div>
+        </nav>
+
+        <main class="w-full max-w-4xl flex-grow">
+            <!-- Game Modules -->
+            <div id="game-container">
+                <!-- Drag and Drop -->
+                <div id="drag-drop" class="game-module">
+                    <div class="game-card text-center">
+                        <h2 class="text-3xl font-bold mb-4">Arrastra la respuesta correcta</h2>
+                        <p class="text-gray-500 mb-6">¡Conecta la operación con su resultado!</p>
+                        <div id="dd-problem-area" class="flex justify-center items-center h-24 bg-blue-100 rounded-2xl text-4xl font-bold mb-6"></div>
+                        <div id="dd-drop-zone" class="flex justify-center items-center h-24 w-48 mx-auto bg-gray-200 border-4 border-dashed rounded-2xl text-4xl font-bold text-gray-400">?</div>
+                        <div id="dd-options-area" class="flex justify-center gap-4 mt-8"></div>
+                    </div>
+                </div>
+
+                <!-- Multiple Choice -->
+                <div id="multiple-choice" class="game-module hidden">
+                    <div class="game-card text-center">
+                        <h2 class="text-3xl font-bold mb-4">Selecciona la respuesta correcta</h2>
+                        <div id="mc-problem-area" class="text-5xl font-bold text-blue-600 my-8"></div>
+                        <div id="mc-options-area" class="grid grid-cols-2 gap-4"></div>
+                    </div>
+                </div>
+                
+                <!-- Fill in the Blank -->
+                <div id="fill-blank" class="game-module hidden">
+                    <div class="game-card text-center">
+                        <h2 class="text-3xl font-bold mb-4">Completa el espacio</h2>
+                        <div id="fb-problem-area" class="flex justify-center items-center text-5xl font-bold text-blue-600 my-8"></div>
+                        <button id="fb-check-btn" class="w-full sm:w-auto mt-4 px-8 py-4 bg-green-500 text-white font-bold text-2xl rounded-full hover:bg-green-600 transition-colors">Revisar</button>
+                    </div>
+                </div>
+
+                <!-- True or False -->
+                <div id="true-false" class="game-module hidden">
+                     <div class="game-card text-center">
+                        <h2 class="text-3xl font-bold mb-4">¿Verdadero o Falso?</h2>
+                        <div id="tf-problem-area" class="text-5xl font-bold text-blue-600 my-10 bg-gray-100 p-6 rounded-2xl"></div>
+                        <div id="tf-options-area" class="flex justify-center gap-4 sm:gap-8"></div>
+                    </div>
+                </div>
+
+                <!-- Memory Game -->
+                <div id="memory-game" class="game-module hidden">
+                    <div class="game-card text-center">
+                        <div class="flex justify-between items-center mb-6">
+                             <h2 class="text-2xl sm:text-3xl font-bold">Juego de Memoria</h2>
+                             <button id="mg-reset-btn" class="px-6 py-2 bg-blue-500 text-white font-bold rounded-full hover:bg-blue-600 transition-colors">Reiniciar</button>
+                        </div>
+                        <div id="mg-board-area" class="grid grid-cols-3 sm:grid-cols-4 gap-3 sm:gap-4"></div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="feedback-toast" class="feedback-toast"></div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const gameModules = document.querySelectorAll('.game-module');
+            const navIcons = document.querySelectorAll('.nav-icon');
+            const feedbackToast = document.getElementById('feedback-toast');
+
+            let currentProblem = {};
+            let score = 0;
+
+            function switchGame(gameId) {
+                gameModules.forEach(module => {
+                    module.classList.add('hidden');
+                });
+                document.getElementById(gameId).classList.remove('hidden');
+
+                navIcons.forEach(icon => {
+                    icon.classList.remove('active');
+                });
+                document.querySelector(`.nav-icon[data-game="${gameId}"]`).classList.add('active');
+
+                switch (gameId) {
+                    case 'drag-drop':
+                        setupDragDrop();
+                        break;
+                    case 'multiple-choice':
+                        setupMultipleChoice();
+                        break;
+                    case 'fill-blank':
+                        setupFillBlank();
+                        break;
+                    case 'true-false':
+                        setupTrueFalse();
+                        break;
+                    case 'memory-game':
+                        setupMemoryGame();
+                        break;
+                }
+            }
+            
+            navIcons.forEach(icon => {
+                icon.addEventListener('click', () => {
+                    switchGame(icon.dataset.game);
+                });
+            });
+
+            function generateProblem() {
+                const num1 = Math.floor(Math.random() * 9) + 1;
+                const num2 = Math.floor(Math.random() * 9) + 1;
+                return { num1, num2, answer: num1 * num2 };
+            }
+            
+            function shuffleArray(array) {
+                for (let i = array.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [array[i], array[j]] = [array[j], array[i]];
+                }
+                return array;
+            }
+
+            function showFeedback(correct) {
+                feedbackToast.textContent = correct ? '¡Excelente! 😄' : '¡Casi! Inténtalo de nuevo 🤔';
+                feedbackToast.className = `feedback-toast show ${correct ? 'bg-green-500' : 'bg-red-500'}`;
+                setTimeout(() => {
+                    feedbackToast.classList.remove('show');
+                }, 1500);
+            }
+
+            function setupDragDrop() {
+                currentProblem = generateProblem();
+                const problemArea = document.getElementById('dd-problem-area');
+                const dropZone = document.getElementById('dd-drop-zone');
+                const optionsArea = document.getElementById('dd-options-area');
+
+                problemArea.textContent = `${currentProblem.num1} × ${currentProblem.num2} = `;
+                dropZone.textContent = '?';
+                dropZone.classList.remove('bg-green-200', 'bg-red-200');
+                
+                const options = [currentProblem.answer];
+                while (options.length < 3) {
+                    const wrongAnswer = Math.floor(Math.random() * 81) + 1;
+                    if (!options.includes(wrongAnswer)) {
+                        options.push(wrongAnswer);
+                    }
+                }
+                
+                optionsArea.innerHTML = '';
+                shuffleArray(options).forEach(opt => {
+                    const optionEl = document.createElement('div');
+                    optionEl.textContent = opt;
+                    optionEl.dataset.value = opt;
+                    optionEl.draggable = true;
+                    optionEl.className = 'draggable w-20 h-20 flex items-center justify-center bg-amber-400 text-white text-3xl font-bold rounded-2xl cursor-grab shadow-md';
+                    optionEl.addEventListener('dragstart', e => e.dataTransfer.setData('text/plain', opt));
+                    optionsArea.appendChild(optionEl);
+                });
+
+                dropZone.ondragover = e => e.preventDefault();
+                dropZone.ondrop = e => {
+                    e.preventDefault();
+                    const data = e.dataTransfer.getData('text/plain');
+                    const isCorrect = parseInt(data) === currentProblem.answer;
+                    showFeedback(isCorrect);
+                    dropZone.textContent = data;
+                    dropZone.classList.add(isCorrect ? 'bg-green-200' : 'bg-red-200');
+                    if (isCorrect) {
+                        setTimeout(setupDragDrop, 1500);
+                    }
+                };
+            }
+
+            function setupMultipleChoice() {
+                currentProblem = generateProblem();
+                const problemArea = document.getElementById('mc-problem-area');
+                const optionsArea = document.getElementById('mc-options-area');
+
+                problemArea.textContent = `${currentProblem.num1} × ${currentProblem.num2} = ?`;
+                
+                const options = [currentProblem.answer];
+                 while (options.length < 4) {
+                    const wrongAnswer = Math.floor(Math.random() * 81) + 1;
+                    if (!options.includes(wrongAnswer) && wrongAnswer !== currentProblem.answer) {
+                        options.push(wrongAnswer);
+                    }
+                }
+
+                optionsArea.innerHTML = '';
+                shuffleArray(options).forEach(opt => {
+                    const button = document.createElement('button');
+                    button.textContent = opt;
+                    button.className = 'p-6 bg-blue-500 text-white text-3xl font-bold rounded-2xl hover:bg-blue-600 transition-transform transform hover:scale-105';
+                    button.onclick = () => {
+                        const isCorrect = opt === currentProblem.answer;
+                        showFeedback(isCorrect);
+                        if (isCorrect) {
+                            setTimeout(setupMultipleChoice, 1500);
+                        }
+                    };
+                    optionsArea.appendChild(button);
+                });
+            }
+
+            function setupFillBlank() {
+                currentProblem = generateProblem();
+                const problemArea = document.getElementById('fb-problem-area');
+                problemArea.innerHTML = `
+                    <span>${currentProblem.num1} × ${currentProblem.num2} = </span>
+                    <input id="fb-input" type="number" class="w-28 h-24 text-center text-5xl font-bold border-4 border-gray-300 rounded-2xl focus:border-amber-500 focus:outline-none ml-4" />
+                `;
+                
+                const checkBtn = document.getElementById('fb-check-btn');
+                const input = document.getElementById('fb-input');
+
+                const checkAnswer = () => {
+                    const userAnswer = parseInt(input.value);
+                    const isCorrect = userAnswer === currentProblem.answer;
+                    showFeedback(isCorrect);
+                    if (isCorrect) {
+                        setTimeout(setupFillBlank, 1500);
+                    }
+                };
+                
+                checkBtn.onclick = checkAnswer;
+                input.onkeydown = (e) => {
+                    if (e.key === 'Enter') checkAnswer();
+                };
+            }
+
+            function setupTrueFalse() {
+                currentProblem = generateProblem();
+                const problemArea = document.getElementById('tf-problem-area');
+                const optionsArea = document.getElementById('tf-options-area');
+                
+                let displayedAnswer;
+                const isTrue = Math.random() > 0.5;
+                if (isTrue) {
+                    displayedAnswer = currentProblem.answer;
+                } else {
+                    do {
+                        displayedAnswer = Math.floor(Math.random() * 81) + 1;
+                    } while (displayedAnswer === currentProblem.answer);
+                }
+
+                problemArea.textContent = `${currentProblem.num1} × ${currentProblem.num2} = ${displayedAnswer}`;
+
+                optionsArea.innerHTML = `
+                    <button data-value="true" class="w-36 h-24 bg-green-500 text-white text-3xl font-bold rounded-2xl transform hover:scale-105 transition-transform">👍 Verdadero</button>
+                    <button data-value="false" class="w-36 h-24 bg-red-500 text-white text-3xl font-bold rounded-2xl transform hover:scale-105 transition-transform">👎 Falso</button>
+                `;
+                
+                optionsArea.querySelectorAll('button').forEach(button => {
+                    button.onclick = () => {
+                        const userChoice = button.dataset.value === 'true';
+                        const isCorrect = userChoice === isTrue;
+                        showFeedback(isCorrect);
+                        if (isCorrect) {
+                           setTimeout(setupTrueFalse, 1500);
+                        }
+                    };
+                });
+            }
+
+            function setupMemoryGame() {
+                const boardArea = document.getElementById('mg-board-area');
+                document.getElementById('mg-reset-btn').onclick = setupMemoryGame;
+
+                const pairs = [];
+                while (pairs.length < 6) {
+                    const problem = generateProblem();
+                    const pair = { q: `${problem.num1}×${problem.num2}`, a: problem.answer };
+                    if (!pairs.some(p => p.a === pair.a)) {
+                        pairs.push(pair);
+                    }
+                }
+
+                const cards = shuffleArray([...pairs, ...pairs]);
+                boardArea.innerHTML = '';
+
+                let flippedCards = [];
+                let matchedPairs = 0;
+                let lockBoard = false;
+
+                cards.forEach((cardData, index) => {
+                    const cardEl = document.createElement('div');
+                    cardEl.className = 'memory-card w-full h-24 sm:h-32 cursor-pointer';
+                    cardEl.dataset.index = index;
+                    
+                    const value = cardData.q ? cardData.q : cardData.a;
+
+                    cardEl.innerHTML = `
+                        <div class="memory-card-inner">
+                            <div class="memory-card-front">?</div>
+                            <div class="memory-card-back text-2xl sm:text-3xl font-bold">${value}</div>
+                        </div>
+                    `;
+                    
+                    cardEl.addEventListener('click', () => {
+                        if (lockBoard || cardEl.classList.contains('is-flipped')) return;
+
+                        cardEl.classList.add('is-flipped');
+                        flippedCards.push({el: cardEl, value: value });
+
+                        if (flippedCards.length === 2) {
+                            lockBoard = true;
+                            const [card1, card2] = flippedCards;
+                            
+                            const problem = pairs.find(p => p.q == card1.value || p.a == card1.value);
+                            const isMatch = problem && (problem.q == card1.value || problem.a == card1.value) && (problem.q == card2.value || problem.a == card2.value);
+
+                            if (isMatch) {
+                                matchedPairs++;
+                                flippedCards = [];
+                                lockBoard = false;
+                                if (matchedPairs === pairs.length) {
+                                    showFeedback(true);
+                                    setTimeout(setupMemoryGame, 2000);
+                                }
+                            } else {
+                                setTimeout(() => {
+                                    card1.el.classList.remove('is-flipped');
+                                    card2.el.classList.remove('is-flipped');
+                                    flippedCards = [];
+                                    lockBoard = false;
+                                }, 1200);
+                            }
+                        }
+                    });
+                    boardArea.appendChild(cardEl);
+                });
+            }
+
+            switchGame('drag-drop');
+        });
+    </script>
+</body>
+</html>
+
